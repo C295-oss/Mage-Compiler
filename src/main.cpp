@@ -1,0 +1,69 @@
+#include <cstddef>
+#include <stdio.h>
+#include <string.h>
+#include <assert.h>
+#include "ir.hpp"
+
+
+extern "C" 
+{
+    #include "ast.h"
+    #include "semantic_analysis.h"
+    #include "semantic_type_checking.h"
+    #include "transform.h"
+
+    int yyparse();
+    int yylex();
+    FILE* src_code;
+    extern FILE* yyin;
+    program p;
+}
+
+
+int main(int argc, char** argv)
+{
+    char* file_name;
+    char* out_name;
+
+
+    // Handle user input
+    switch (argc)
+    {
+        case 3:
+            file_name = argv[1];
+            out_name = argv[2];
+            break;
+        case 2:
+            file_name = argv[1];
+            break;
+        default:
+            fprintf(stderr, "User input invalid");
+            assert(0); 
+    }
+
+    p.program_block = NULL;
+    p.functions = NULL;
+
+    src_code = fopen(file_name, "r");
+    if (!src_code)
+    {
+        fprintf(stderr, "cannot open %s\n", file_name);
+        return 1;
+    }
+    yyin = src_code;
+
+    // Semantic Lexing/Parsing
+    yyparse(); 
+
+    // Semantic Analysis/Type Checking
+    semantic_analysis(&p);
+    semantic_type_check(&p);
+
+    // AST to IR Tree -> IR
+    if (out_name)
+        ast_to_ir(&p, out_name);
+    else
+        ast_to_ir(&p);
+
+    return 0;
+}
