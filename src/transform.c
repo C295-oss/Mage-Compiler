@@ -1,9 +1,4 @@
-#include "ast.h"
-
-#include <stdio.h>
-#include <string.h>
-#include <assert.h>
-
+#include "transform.h"
 
 void transform_expr(expr_node* e)
 {
@@ -70,7 +65,7 @@ void transform_stmts(list* l)
     transform_stmts(l->next);
 }
 
-void transform(program* p)
+void transform(program* p, symbol_table* functions, symbol_table* variables)
 {
     transform_stmts(p->program_block);
 }

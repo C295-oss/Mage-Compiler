@@ -1,11 +1,15 @@
-#include "ast.h"
-
-#include <stdio.h>
-#include <string.h>
-#include <assert.h>
+#include "semantic_analysis.h"
 
 
-void semantic_analysis_expr(expr_node* e)
+char* name_mangle(char*name, int num_params, enum symbol_type type)
+{
+    char* mangled_name = malloc(256);
+    sprintf(mangled_name, "%s_%d_%d", name, num_params, type);
+    return mangled_name;
+}
+
+
+void semantic_analysis_expr(expr_node* e, symbol_table* functions, symbol_table* global, symbol_table* local)
 {
     if (!e) return;
 
@@ -19,19 +23,21 @@ void semantic_analysis_expr(expr_node* e)
             break;
         case unop_expr:
             assert(e->data.un_ops.val != NULL);
-            semantic_analysis_expr(e->data.un_ops.val);
+            semantic_analysis_expr(e->data.un_ops.val, functions, global, local);
             break;
         case binop_expr:
             assert(e->data.bin_ops.lhs != NULL);
             assert(e->data.bin_ops.rhs != NULL);
-            semantic_analysis_expr(e->data.bin_ops.lhs);
-            semantic_analysis_expr(e->data.bin_ops.rhs);
+            semantic_analysis_expr(e->data.bin_ops.lhs, functions, global, local);
+            semantic_analysis_expr(e->data.bin_ops.rhs, functions, global, local);
             break;
         case name_expr:
             assert(e->data.string_val != NULL);
-                
-            // TODO: I will need to actually check if this exists
-            //       within the symbol table + if local or global
+
+            if (symbol_present(local, e->data.string_val) == 0)
+            {
+                assert(symbol_present(global, e->data.string_val) == 0);
+            }
             break;
         case str_expr:
             assert(e->data.string_val != NULL);
@@ -40,8 +46,22 @@ void semantic_analysis_expr(expr_node* e)
             // I don't need to do anything.
             break;
         case function_call_expr:
-            printf("semantic_analysis_expr: TODO: Build out functions");    
-            assert(0);
+            assert(symbol_present(functions, e->data.function_call.name) == 0);
+            
+            int arg_count = 0;
+            list* temp_actual = e->data.function_call.args;
+            list* temp_expected = e->data.function_call.args;
+            
+            while (temp_actual && temp_expected)
+            {
+                arg_count++;
+
+                temp_actual = temp_actual->next;
+                temp_expected = temp_expected->next;
+            }
+
+            assert(temp_actual == NULL && temp_expected == NULL);
+
             break;
         default:
             printf("semantic_analysis_expr: Dev forgot to implement -_-");
@@ -49,9 +69,9 @@ void semantic_analysis_expr(expr_node* e)
     }
 }
 
-void semantic_analysis_stmts(list* l);
+void semantic_analysis_stmts(list* l, symbol_table* functions, symbol_table* global_vars, symbol_table* local_variables);
 
-void semantic_analysis_stmt(stmt_node* s)
+void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table* global, symbol_table* local)
 {
     if (!s) return;
 
@@ -59,69 +79,158 @@ void semantic_analysis_stmt(stmt_node* s)
     {
         case return_stmt:
             assert(s->data.return_stmt != NULL);
-            semantic_analysis_expr(s->data.return_stmt);
+            semantic_analysis_expr(s->data.return_stmt, functions, global, local);
             break;
         case print_stmt:
             assert(s->data.print_expr_stmt != NULL);
-            semantic_analysis_expr(s->data.print_expr_stmt);
+            semantic_analysis_expr(s->data.print_expr_stmt, functions, global, local);
             break;
         case if_stmt:
             assert(s->data.if_stmt.cond != NULL);
             assert(s->data.if_stmt.block != NULL);            
-            semantic_analysis_expr(s->data.if_stmt.cond);
-            semantic_analysis_stmts(s->data.if_stmt.block);
+            semantic_analysis_expr(s->data.if_stmt.cond, functions, global, local);
+            semantic_analysis_stmts(s->data.if_stmt.block, functions, global, local);
             break;
         case while_stmt:
             assert(s->data.while_stmt.cond != NULL);
             assert(s->data.while_stmt.block != NULL);            
-            semantic_analysis_expr(s->data.while_stmt.cond);
-            semantic_analysis_stmts(s->data.while_stmt.block);
+            semantic_analysis_expr(s->data.while_stmt.cond, functions, global, local);
+            semantic_analysis_stmts(s->data.while_stmt.block, functions, global, local);
             break;
         case do_while_stmt:
             assert(s->data.do_while_stmt.cond != NULL);
             assert(s->data.do_while_stmt.block != NULL);            
-            semantic_analysis_expr(s->data.do_while_stmt.cond);
-            semantic_analysis_stmts(s->data.do_while_stmt.block);
+            semantic_analysis_expr(s->data.do_while_stmt.cond, functions, global, local);
+            semantic_analysis_stmts(s->data.do_while_stmt.block, functions, global, local);
             break;
         case loop_stmt:
             assert(s->data.loop_stmt.cond != NULL);
             assert(s->data.loop_stmt.block != NULL);            
-            semantic_analysis_expr(s->data.loop_stmt.cond);
-            semantic_analysis_stmts(s->data.loop_stmt.block);
+            semantic_analysis_expr(s->data.loop_stmt.cond, functions, global, local);
+            semantic_analysis_stmts(s->data.loop_stmt.block, functions, global, local);
             break;
         case assign_stmt:
             // I should check if this exists
             assert(s->data.assign_stmt.val != NULL);
-            assert(s->data.assign_stmt.name != NULL);            
-            semantic_analysis_expr(s->data.assign_stmt.val);
+            assert(s->data.assign_stmt.name != NULL);
+
+            if (symbol_present(local, s->data.assign_stmt.name) == 0)
+            {
+                assert(symbol_present(global, s->data.assign_stmt.name) == 0);
+            }
+            
+            semantic_analysis_expr(s->data.assign_stmt.val, functions, global, local);
             break;
         case loc_var_declare_stmt:
-            // I need make it so this does exist.
-            assert(s->data.loc_var_declare_stmt.name != NULL);
-            assert(s->data.loc_var_declare_stmt.type != NULL);
-            assert(s->data.loc_var_declare_stmt.val != NULL);            
-            semantic_analysis_expr(s->data.loc_var_declare_stmt.val);
-            break;
+            {
+                assert(s->data.loc_var_declare_stmt.name != NULL);
+                assert(s->data.loc_var_declare_stmt.type != NULL);
+                assert(s->data.loc_var_declare_stmt.val != NULL);
+                assert(symbol_present(local, s->data.loc_var_declare_stmt.name) == 0);
+
+                // Adding variable to local symbol table
+                {
+                    symbol_table* new_var = (symbol_table*)malloc(sizeof(symbol_table));
+                    new_var->symbol_type = VARIABLE;
+                    new_var->name = s->data.loc_var_declare_stmt.name;
+                    new_var->ty = s->data.loc_var_declare_stmt.type->kind;
+                    new_var->scope = 1; // Local scope
+                    add_symbol_table(local, new_var);
+                }
+
+                semantic_analysis_expr(s->data.loc_var_declare_stmt.val, functions, global, local);
+                break;
+            }
         case fun_call_stmt:
             printf("semantic_analysis_stmt: TODO: Build out functions");    
             assert(0);
             break;
         default:
-            printf("semantic_analysis_stmt: Dev forgot to implement -_-");
+            printf("semantic_analysis_stmt: Either you or the dev messed up. -_-");
             assert(0);   
     }
 }
 
-void semantic_analysis_stmts(list* l)
+
+void semantic_analysis_stmts(list* l, symbol_table* functions, symbol_table* global_vars, symbol_table* local_variables)
 {
     if (l == NULL) return;
 
-    semantic_analysis_stmt(l->value);
-    semantic_analysis_stmts(l->next);
+
+    symbol_table* local_variables = (symbol_table*)malloc(sizeof(symbol_table));
+    
+    semantic_analysis_stmt(l->value, functions, global_vars, local_variables);
+    semantic_analysis_stmts(l->next, functions, global_vars, local_variables);
 }
 
-void semantic_analysis(program* p)
+
+// Handles global variables definitions
+void semantic_analysis_variables(list* l, symbol_table* functions, symbol_table* variables)
 {
-    // semantic_analysis_functions(p->program_block);
-    semantic_analysis_stmts(p->program_block);
+
+}
+
+
+parameter* semantic_analysis_parameters(list* params)
+{
+    if (params == NULL) return NULL;
+
+    list* temp = params;
+
+    parameter* head = NULL;
+    parameter* tail = NULL;
+
+    while (temp) 
+    {
+        parameter* new_p = malloc(sizeof(parameter));
+    
+        if (head == NULL) 
+            head = new_p;
+        else 
+            tail->next = new_p;
+        
+        tail = new_p;
+        temp = temp->next;
+    }
+
+    return head;
+}
+
+
+void semantic_analysis_function(fuction_node* f, symbol_table* functions, symbol_table* variables)
+{
+    assert(f != NULL);
+    assert(f->local_stmts != NULL);
+    assert(symbol_present(functions, f->name) == 0); // TODO: Introduce name mangling
+
+    symbol_table* new_func = (symbol_table*)malloc(sizeof(symbol_table));
+    new_func->symbol_type = FUNCTION;
+    new_func->name = f->name;
+    new_func->ty = f->return_type->kind;
+    new_func->scope = 0; // Global scope
+
+    semantic_analysis_stmts(f->local_stmts, functions, variables, NULL);
+
+    new_func->params = semantic_analysis_parameters(f->args);
+    add_symbol_table(functions, new_func);
+}
+
+
+void semantic_analysis_functions(list* l, symbol_table* functions, symbol_table* variables)
+{
+    if (l == NULL) return;
+
+    list* temp = l;
+    while (temp != NULL)
+    {
+        semantic_analysis_function((fuction_node*)temp->value, functions, variables);
+        temp = temp->next;
+    }
+}
+
+
+void semantic_analysis(program* p, symbol_table* functions, symbol_table* variables)
+{
+    semantic_analysis_functions(p->functions, functions, variables);
+    semantic_analysis_stmts(p->program_block, functions, variables, NULL);
 }
