@@ -3,6 +3,7 @@
 
 
 #include <stdlib.h>
+#include "ast.h"
 
 typedef enum symbol_type
 {
@@ -14,7 +15,7 @@ typedef enum symbol_type
 typedef struct parameter
 {
     char* name;
-    char* type;
+    type_node* type;
     parameter* next;
 
 } parameter;
@@ -23,7 +24,7 @@ typedef struct parameter
 typedef struct symbol_table
 {
     char* name;
-    char* ty;          
+    type_node* type;          
 
     symbol_table* next;
     symbol_type*  symbol_type; 

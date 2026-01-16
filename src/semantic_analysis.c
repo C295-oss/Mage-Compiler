@@ -34,7 +34,7 @@ void semantic_analysis_expr(expr_node* e, symbol_table* functions, symbol_table*
         case name_expr:
             assert(e->data.string_val != NULL);
 
-            if (symbol_present(local, e->data.string_val) == 0)
+            if (symbol_present(local, e->data.string_val) != 0)
             {
                 assert(symbol_present(global, e->data.string_val) == 0);
             }
@@ -78,7 +78,9 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
     switch(s->kind)
     {
         case return_stmt:
+            assert(local != NULL); // returning from function
             assert(s->data.return_stmt != NULL);
+            
             semantic_analysis_expr(s->data.return_stmt, functions, global, local);
             break;
         case print_stmt:
@@ -133,7 +135,7 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
                     symbol_table* new_var = (symbol_table*)malloc(sizeof(symbol_table));
                     new_var->symbol_type = VARIABLE;
                     new_var->name = s->data.loc_var_declare_stmt.name;
-                    new_var->ty = s->data.loc_var_declare_stmt.type->kind;
+                    new_var->type = s->data.loc_var_declare_stmt.type->kind;
                     new_var->scope = 1; // Local scope
                     add_symbol_table(local, new_var);
                 }
@@ -156,9 +158,6 @@ void semantic_analysis_stmts(list* l, symbol_table* functions, symbol_table* glo
 {
     if (l == NULL) return;
 
-
-    symbol_table* local_variables = (symbol_table*)malloc(sizeof(symbol_table));
-    
     semantic_analysis_stmt(l->value, functions, global_vars, local_variables);
     semantic_analysis_stmts(l->next, functions, global_vars, local_variables);
 }
@@ -206,10 +205,11 @@ void semantic_analysis_function(fuction_node* f, symbol_table* functions, symbol
     symbol_table* new_func = (symbol_table*)malloc(sizeof(symbol_table));
     new_func->symbol_type = FUNCTION;
     new_func->name = f->name;
-    new_func->ty = f->return_type->kind;
+    new_func->type = f->return_type->kind;
     new_func->scope = 0; // Global scope
 
-    semantic_analysis_stmts(f->local_stmts, functions, variables, NULL);
+    symbol_table* local_variables = (symbol_table*)malloc(sizeof(symbol_table));
+    semantic_analysis_stmts(f->local_stmts, functions, variables, local_variables);
 
     new_func->params = semantic_analysis_parameters(f->args);
     add_symbol_table(functions, new_func);
