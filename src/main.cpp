@@ -11,12 +11,16 @@ extern "C"
     #include "semantic_analysis.h"
     #include "semantic_type_checking.h"
     #include "transform.h"
+    #include "symbol.h"
 
     int yyparse();
     int yylex();
     FILE* src_code;
     extern FILE* yyin;
     program p;
+
+    symbol_table* functions;
+    symbol_table* variables;
 }
 
 
@@ -56,14 +60,15 @@ int main(int argc, char** argv)
     yyparse(); 
 
     // Semantic Analysis/Type Checking
-    semantic_analysis(&p);
-    semantic_type_check(&p);
+    semantic_analysis(&p, functions, variables);
+    semantic_type_check(&p, functions, variables);
+    // transform(&p, functions, variables);
 
     // AST to IR Tree -> IR
     if (out_name)
         ast_to_ir(&p, out_name);
     else
-        ast_to_ir(&p);
+        ast_to_ir(&p, "a");
 
     return 0;
 }
