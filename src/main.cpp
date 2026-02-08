@@ -10,7 +10,7 @@ extern "C"
     #include "ast.h"
     #include "semantic_analysis.h"
     #include "semantic_type_checking.h"
-    #include "transform.h"
+    #include "error_handling.h"
     #include "symbol.h"
 
     int yyparse();
@@ -19,8 +19,8 @@ extern "C"
     extern FILE* yyin;
     program p;
 
-    symbol_table* functions;
-    symbol_table* variables;
+    symbol_table* functions = (symbol_table*)calloc(1, sizeof(symbol_table));
+    symbol_table* variables = (symbol_table*)calloc(1, sizeof(symbol_table));
 }
 
 
@@ -28,7 +28,6 @@ int main(int argc, char** argv)
 {
     char* file_name;
     char* out_name;
-
 
     // Handle user input
     switch (argc)
@@ -56,19 +55,30 @@ int main(int argc, char** argv)
     }
     yyin = src_code;
 
-    // Semantic Lexing/Parsing
+    // Lexing/Parsing
+    printf("Lexing/Parsing\n");
     yyparse(); 
 
     // Semantic Analysis/Type Checking
+    printf("Semantic Analysis/Type Checking\n");
+    
+    printf("semantic analysis\n");
     semantic_analysis(&p, functions, variables);
+    
+    printf("type checking\n");
     semantic_type_check(&p, functions, variables);
-    // transform(&p, functions, variables);
 
     // AST to IR Tree -> IR
+    printf("AST to IR Tree -> IR\n");
     if (out_name)
+    {
+        printf("ast_to_ir(&p, out_name);\n");
         ast_to_ir(&p, out_name);
+    }
     else
+    {
         ast_to_ir(&p, "a");
+    }
 
     return 0;
 }

@@ -17,7 +17,7 @@ int symbol_present(symbol_table* table, char* name)
 }
 
 
-symbol_table* find_symbol(symbol_table* table, char* name)
+symbol_table* get_symbol(symbol_table* table, char* name)
 {
     symbol_table* temp = table->next;
     
@@ -45,5 +45,3 @@ void add_symbol(symbol_table* table, symbol_table* member)
 
     temp->next = member;
 }
-
-

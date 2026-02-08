@@ -33,5 +33,5 @@ static std::map<std::string, llvm::Value *> NamedValues;
 
 void llvm_optimizaitons();
 
-void ast_to_ir(program* p, std::string exe_name = "a");
+void ast_to_ir(program* p, char* name);
 

@@ -95,12 +95,6 @@
 %token LT;
 %token LE;
 
-%token ADD_EQUAL;
-%token SUB_EQUAL;
-%token MUL_EQUAL;
-%token DIV_EQUAL;
-%token MOD_EQUAL;
-%token XOR_EQUAL;
 
 %token <name>       NAME;
 %token <iconst>     INT;
@@ -134,89 +128,98 @@
 
 %%
 
-program: funcs stmts                                                        { p.functions = $1; p.program_block = $2;       }
+program: funcs stmts                                                                    { p.functions = $1; p.program_block = $2;       }
     ;
 
 funcs:
-    /* empty */                                                             { $$ = NULL;                                    }
-    | funcs func                                                            { $$ = ListAppend($2, $1);                      }
+    /* empty */                                                                         { $$ = NULL;                                    }
+    | funcs func                                                                        { $$ = ListAppend($1, $2);                      }
     ;
 
 func:
-    NAME L_PAREN func_args R_PAREN ARROW type L_BRAC stmts R_BRAC           { $$ = FunctionDecNode($1, $3, $8, $6);         }
+    FUNCTION NAME L_PAREN func_args R_PAREN ARROW type L_CURL_BRAC stmts R_CURL_BRAC    { $$ = FunctionDecNode($2, $4, $9, $7);         }
     ;
 
 func_arg:
-    NAME COLON type                                                         { $$ = ListPrepend($1, NULL);                   }
-    | NAME COLON type COMMA func_arg                                        { $$ = ListPrepend(Param($1, $3), $5);          }
+    NAME COLON type                                                                     { $$ = ListPrepend(Param($1, $3), NULL);                   }
+    | NAME COLON type COMMA func_arg                                                    { $$ = ListPrepend(Param($1, $3), $5);          }
     ;
 
 func_args:
-    /* empty */                                                             { $$ = NULL;                                    }                               
-    | func_arg                                                              { $$ = $1;                                      }
+    /* empty */                                                                         { $$ = NULL;                                    }                               
+    | func_arg                                                                          { $$ = $1;                                      }
     ;
 
 stmts:
-    /* empty */                                                             { $$ = NULL; }
-    | stmt stmts                                                            { $$ = ListPrepend($1, $2); }
+    /* empty */                                                                         { $$ = NULL; }
+    | stmt stmts                                                                        { $$ = ListPrepend($1, $2); }
     ;
 
 stmt:
-    RETURN expr SEMICOLON                                                   { $$ = RetStmtNode($2);                         }
-    | PRINT L_PAREN expr R_PAREN SEMICOLON                                  { $$ = PrintStmtNode($3); } 
-    | IF expr L_CURL_BRAC stmts R_CURL_BRAC                                 { $$ = IfStmtNode($2, $4);                      }
-    | WHILE expr L_CURL_BRAC stmts R_CURL_BRAC                              { $$ = WhileStmtNode($2, $4);                   }
-    | DO L_CURL_BRAC stmts R_CURL_BRAC WHILE expr SEMICOLON                 { $$ = DoWhileStmtNode($3, $6);                 }
-    | FOR expr L_CURL_BRAC stmts R_CURL_BRAC                                { $$ = LoopStmtNode($2, $4);                    }
-    | NAME EQUAL expr SEMICOLON                                             { $$ = AssignStmtNode($1, $3);                  }
-    | NAME L_PAREN args R_PAREN SEMICOLON                                   { $$ = FunCallStmtNode($1, $3);                 }
+    RETURN expr SEMICOLON                                                               { $$ = RetStmtNode($2);                         }
+    | PRINT L_PAREN expr R_PAREN SEMICOLON                                              { $$ = PrintStmtNode($3); } 
+    | IF expr L_CURL_BRAC stmts R_CURL_BRAC                                             { $$ = IfStmtNode($2, $4);                      }
+    | WHILE expr L_CURL_BRAC stmts R_CURL_BRAC                                          { $$ = WhileStmtNode($2, $4);                   }
+    | DO L_CURL_BRAC stmts R_CURL_BRAC WHILE expr SEMICOLON                             { $$ = DoWhileStmtNode($3, $6);                 }
+    | FOR expr L_CURL_BRAC stmts R_CURL_BRAC                                            { $$ = LoopStmtNode($2, $4);                    }
+    | NAME EQUAL expr SEMICOLON                                                         { $$ = AssignStmtNode($1, $3);                  }
+    | NAME L_PAREN args R_PAREN SEMICOLON                                               { $$ = FunCallStmtNode($1, $3);                 }
 
-    | LET NAME COLON type EQUAL expr SEMICOLON                              { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 0);    }
-    | CONST NAME COLON type EQUAL expr SEMICOLON                            { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 1);    }
-    | STATIC NAME COLON type EQUAL expr SEMICOLON                           { $$ = LocVarDeclStmtNode($2, $4, $6, 1, 0);    }
+    | LET NAME COLON type EQUAL expr SEMICOLON                                          { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 0);    }
+    | CONST NAME COLON type EQUAL expr SEMICOLON                                        { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 1);    }
+    | STATIC NAME COLON type EQUAL expr SEMICOLON                                       { $$ = LocVarDeclStmtNode($2, $4, $6, 1, 0);    }
+
+    | NAME ADD EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), add_op, $4)); }                                                     
+    | NAME SUB EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), sub_op, $4)); }
+    | NAME MUL EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), mul_op, $4)); }
+    | NAME DIV EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), div_op, $4)); }
+    
     ;
 
 type:
-    TY_VOID                                                                 { $$ = VoidTypeNode();                          }
-    | TY_INT                                                                { $$ = IntTypeNode();                           }
-    | TY_STR                                                                { $$ = StrTypeNode();                           }
-    | TY_DOUBLE                                                             { $$ = DoubleTypeNode();                        }
+    TY_VOID                                                                             { $$ = VoidTypeNode();                          }
+    | TY_INT                                                                            { $$ = IntTypeNode();                           }
+    | TY_STR                                                                            { $$ = StrTypeNode();                           }
+    | TY_DOUBLE                                                                         { $$ = DoubleTypeNode();                        }
     ;
 
 expr:
-    INT                                                                     { $$ = IntNode($1); }
-    | DOUBLE                                                                { $$ = DoubleNode($1); }
-    | STRING                                                                { $$ = StringNode($1); }
-    | NAME                                                                  { $$ = NameNode($1); }
+    INT                                                                                 { $$ = IntNode($1);                             }
+    | DOUBLE                                                                            { $$ = DoubleNode($1);                          }
+    | NAME                                                                              { $$ = NameNode($1);                            }
+    | STRING                                                                            { $$ = StringNode($1);                          }
 
-    | expr GT expr                                                          { $$ = BinaryOpNode($1,gt_op,$3);               }
-    | expr GE expr                                                          { $$ = BinaryOpNode($1,ge_op,$3);               }
-    | expr LT expr                                                          { $$ = BinaryOpNode($1,lt_op,$3);               }
-    | expr LE expr                                                          { $$ = BinaryOpNode($1,le_op,$3);               }
-    | expr EQUAL expr                                                       { $$ = BinaryOpNode($1,eq_op,$3);               }
-    | expr NOT_EQUAL expr                                                   { $$ = BinaryOpNode($1,ne_op,$3);               }
+    | expr GT expr                                                                      { $$ = BinaryOpNode($1,gt_op,$3);               }
+    | expr GE expr                                                                      { $$ = BinaryOpNode($1,ge_op,$3);               }
+    | expr LT expr                                                                      { $$ = BinaryOpNode($1,lt_op,$3);               }
+    | expr LE expr                                                                      { $$ = BinaryOpNode($1,le_op,$3);               }
+    | expr EQUAL expr                                                                   { $$ = BinaryOpNode($1,eq_op,$3);               }
+    | expr NOT_EQUAL expr                                                               { $$ = BinaryOpNode($1,ne_op,$3);               }
 
-    | expr XOR expr                                                         { $$ = BinaryOpNode($1,xor_op,$3);              }
-    | expr MOD expr                                                         { $$ = BinaryOpNode($1,mod_op,$3);              }
-    | expr DIV expr                                                         { $$ = BinaryOpNode($1,div_op,$3);              }
-    | expr MUL expr                                                         { $$ = BinaryOpNode($1,mul_op,$3);              }
-    | expr SUB expr                                                         { $$ = BinaryOpNode($1,sub_op,$3);              }
-    | expr ADD expr                                                         { $$ = BinaryOpNode($1,add_op,$3);              }
+    | expr AND expr                                                                     { $$ = BinaryOpNode($1,and_op,$3);              }
+    | expr OR expr                                                                      { $$ = BinaryOpNode($1,or_op,$3);               }
 
-    | L_PAREN expr R_PAREN                                                  { $$ = $2;                                      } 
+    | expr XOR expr                                                                     { $$ = BinaryOpNode($1,xor_op,$3);              }
+    | expr MOD expr                                                                     { $$ = BinaryOpNode($1,mod_op,$3);              }
+    | expr DIV expr                                                                     { $$ = BinaryOpNode($1,div_op,$3);              }
+    | expr MUL expr                                                                     { $$ = BinaryOpNode($1,mul_op,$3);              }
+    | expr SUB expr                                                                     { $$ = BinaryOpNode($1,sub_op,$3);              }
+    | expr ADD expr                                                                     { $$ = BinaryOpNode($1,add_op,$3);              }
 
-    | NAME L_PAREN args R_PAREN                                             { $$ = FunCallNode($1, $3);                     }
+    | L_PAREN expr R_PAREN                                                              { $$ = $2;                                      } 
 
-    | NOT expr                                                              { $$ = UnaryOpNode(not_op, $2);                 }
+    | NAME L_PAREN args R_PAREN                                                         { $$ = FunCallNode($1, $3);                     }
+
+    | NOT expr                                                                          { $$ = UnaryOpNode(not_op, $2);                 }
 
     ;
 
 args:
-    /* empty */                                                             { $$ = NULL;                                    }                           
-    | arg                                                                   { $$ = $1;                                      }
+    /* empty */                                                                         { $$ = NULL;                                    }                           
+    | arg                                                                               { $$ = $1;                                      }
     ;
 
 arg:
-    expr                                                                    { $$ = ListPrepend($1, NULL);                   }
-    | expr COMMA arg                                                        { $$ = ListPrepend($1, $3);                     }
+    expr                                                                                { $$ = ListPrepend($1, NULL);                   }
+    | expr COMMA arg                                                                    { $$ = ListPrepend($1, $3);                     }
     ;

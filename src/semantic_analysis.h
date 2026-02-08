@@ -2,6 +2,9 @@
 #define SEMANTIC_ANALYSIS_SYM_H
 // Header guards prevent double inclusions
 
+#include <assert.h>
+#include <stdio.h>
+
 #include "ast.h"
 #include "symbol.h"
 

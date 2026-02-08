@@ -1,0 +1,6 @@
+function testFunc() -> void
+{
+    print("Hello, world");
+}
+
+testFunc();

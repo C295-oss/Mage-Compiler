@@ -64,6 +64,9 @@ typedef enum
 	ge_op,
 	lt_op,
 	le_op,
+
+	or_op,
+	and_op
 	
 } binop;
 

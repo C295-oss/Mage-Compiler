@@ -34,6 +34,9 @@
 <PROGRAM>{
 	"#".*                   { row += 1; }
 
+	\"                  	{ size = 0; BEGIN(STR); }
+
+
 	"\n"                    { col = 0; row += 1; }
 	"\t"                    { col += yyleng; }
 	" "               		{ col += yyleng; }
@@ -66,14 +69,7 @@
 	"<="					{ return LE; 		}
 	"<"						{ return LT; 		}
 	"!="                    { return NOT_EQUAL; }
-	"+="                    { return ADD_EQUAL; }
-	"-="                    { return SUB_EQUAL; }
-	"*="                    { return MUL_EQUAL; }
-	"/="                    { return DIV_EQUAL; }
-	"%%="                   { return MOD_EQUAL; }
-	"^="                    { return XOR_EQUAL; }
 
-	\"                  	{ size = 0; BEGIN(STR); }
 
 	[0-9]+\.[0-9]* { yylval.dconst = atof(yytext); return DOUBLE; }
 	[0-9]+                  { yylval.iconst = atoi(yytext); return INT; }

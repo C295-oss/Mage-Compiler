@@ -8,11 +8,11 @@ type_node* semantic_type_check_expr(expr_node* e, symbol_table* functions, symbo
     switch(e->kind)
     {
         case int_expr:
-            return StrTypeNode();
+            return IntTypeNode();
         case double_expr:
             return DoubleTypeNode();
         case str_expr:
-            return IntTypeNode();
+            return StrTypeNode();
         case void_expr:
             return VoidTypeNode();
         case unop_expr:
@@ -37,7 +37,7 @@ type_node* semantic_type_check_expr(expr_node* e, symbol_table* functions, symbo
                 
         case function_call_expr:
             
-            symbol_table* symbol = get_symbol(functions, e->data.function_call.name);
+            symbol_table* sym = get_symbol(functions, e->data.function_call.name);
 
             // Checking the types each argument in the function call
 
@@ -56,7 +56,7 @@ type_node* semantic_type_check_expr(expr_node* e, symbol_table* functions, symbo
             return symbol->type;
 
         default:
-            printf("semantic_type_check_expr: Dev forgot to implement -_-");
+            // TODO: ADD AN ERROR CODE
             assert(0);
     }
 }
@@ -84,8 +84,10 @@ void semantic_type_check_stmt(stmt_node* s, symbol_table* functions, symbol_tabl
         case print_stmt:
             {
                 type_node* res = semantic_type_check_expr(s->data.print_expr_stmt, functions, global, local);
+                char* ty = TypeToString(res);
 
-                if (res != IntTypeNode() || res != DoubleTypeNode() || res != StrTypeNode())
+                // Should be able to print everything except void
+                if (strcmp(ty, "void") == 0)
                 {
                     // TODO: Make an error message
                     assert(0);
@@ -164,28 +166,28 @@ void semantic_type_check_stmts(list* l, symbol_table* functions, symbol_table* g
 }
 
 
-void semantic_analysis_function(fuction_node* f, symbol_table* functions, symbol_table* variables)
+void semantic_type_check_function(fuction_node* f, symbol_table* functions, symbol_table* variables)
 {
     symbol_table* local_variables = (symbol_table*)malloc(sizeof(symbol_table));
-    semantic_analysis_stmts(f->local_stmts, functions, variables, local_variables);
+    semantic_type_check_stmts(f->local_stmts, functions, variables, local_variables);
 }
 
 
-void semantic_analysis_functions(list* l, symbol_table* functions, symbol_table* variables)
+void semantic_type_check_functions(list* l, symbol_table* functions, symbol_table* variables)
 {
     if (l == NULL) return;
 
     list* temp = l;
     while (temp != NULL)
     {
-        semantic_analysis_function((fuction_node*)temp->value, functions, variables);
+        semantic_type_check_function((fuction_node*)temp->value, functions, variables);
         temp = temp->next;
     }
 }
 
 
-void semantic_type_check(program* p, symbol_table* functions, symbol_table* variables, symbol_table* global)
+void semantic_type_check(program* p, symbol_table* functions, symbol_table* variables)
 {
-    semantic_type_check_funcstions(p->program_block, functions, global);
-    semantic_type_check_stmts(p->program_block, functions, global, NULL);
+    semantic_type_check_functions(p->program_block, functions, variables);
+    semantic_type_check_stmts(p->program_block, functions, variables, NULL);
 }

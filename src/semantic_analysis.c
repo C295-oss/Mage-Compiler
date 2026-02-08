@@ -34,9 +34,9 @@ void semantic_analysis_expr(expr_node* e, symbol_table* functions, symbol_table*
         case name_expr:
             assert(e->data.string_val != NULL);
 
-            if (symbol_present(local, e->data.string_val) != 0)
+            if (symbol_present(local, e->data.string_val) == 0)
             {
-                assert(symbol_present(global, e->data.string_val) == 0);
+                assert(symbol_present(global, e->data.string_val) != 0);
             }
             break;
         case str_expr:
@@ -46,11 +46,11 @@ void semantic_analysis_expr(expr_node* e, symbol_table* functions, symbol_table*
             // I don't need to do anything.
             break;
         case function_call_expr:
-            assert(symbol_present(functions, e->data.function_call.name) == 0);
+            assert(symbol_present(functions, e->data.function_call.name) != 0);
             
             int arg_count = 0;
             list* temp_actual = e->data.function_call.args;
-            list* temp_expected = e->data.function_call.args;
+            list* temp_expected = get_symbol(functions, e->data.function_call.name);
             
             while (temp_actual && temp_expected)
             {
@@ -118,7 +118,7 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
 
             if (symbol_present(local, s->data.assign_stmt.name) == 0)
             {
-                assert(symbol_present(global, s->data.assign_stmt.name) == 0);
+                assert(symbol_present(global, s->data.assign_stmt.name) != 0);
             }
             
             semantic_analysis_expr(s->data.assign_stmt.val, functions, global, local);
@@ -131,22 +131,37 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
                 assert(symbol_present(local, s->data.loc_var_declare_stmt.name) == 0);
 
                 // Adding variable to local symbol table
-                {
-                    symbol_table* new_var = (symbol_table*)malloc(sizeof(symbol_table));
-                    new_var->symbol_type = VARIABLE;
-                    new_var->name = s->data.loc_var_declare_stmt.name;
-                    new_var->type = s->data.loc_var_declare_stmt.type->kind;
-                    new_var->scope = 1; // Local scope
-                    add_symbol_table(local, new_var);
-                }
-
+                
+                symbol_table* new_var = (symbol_table*)calloc(1, sizeof(symbol_table)); // (symbol_table*)malloc(sizeof(symbol_table));
+                new_var->symbol_ty = VARIABLE;
+                new_var->name = s->data.loc_var_declare_stmt.name;
+                new_var->type = s->data.loc_var_declare_stmt.type;
+                new_var->scope = 1; // Local scope
+                add_symbol(local, new_var);
+                
                 semantic_analysis_expr(s->data.loc_var_declare_stmt.val, functions, global, local);
                 break;
             }
         case fun_call_stmt:
-            printf("semantic_analysis_stmt: TODO: Build out functions");    
-            assert(0);
-            break;
+            {
+                assert(s->data.fun_call_stmt.name != NULL);
+                assert(symbol_present(functions, s->data.fun_call_stmt.name) != 0);
+
+                int arg_count = 0;
+                list* temp_actual = s->data.fun_call_stmt.args;
+                list* temp_expected = get_symbol(functions, s->data.fun_call_stmt.name);
+                
+                while (temp_actual && temp_expected)
+                {
+                    arg_count++;
+
+                    temp_actual = temp_actual->next;
+                    temp_expected = temp_expected->next;
+                }
+
+                assert(temp_actual == NULL && temp_expected == NULL);
+                break;
+            }
         default:
             printf("semantic_analysis_stmt: Either you or the dev messed up. -_-");
             assert(0);   
@@ -181,7 +196,12 @@ parameter* semantic_analysis_parameters(list* params)
 
     while (temp) 
     {
-        parameter* new_p = malloc(sizeof(parameter));
+        param* p = (param*)temp->value;
+        parameter* new_p = (parameter*)malloc(sizeof(parameter));
+
+        new_p->name = p->name;
+        new_p->type = p->type;
+        new_p->next = NULL;
     
         if (head == NULL) 
             head = new_p;
@@ -198,21 +218,32 @@ parameter* semantic_analysis_parameters(list* params)
 
 void semantic_analysis_function(fuction_node* f, symbol_table* functions, symbol_table* variables)
 {
+    printf("semantic_analysis_function");
+    
     assert(f != NULL);
     assert(f->local_stmts != NULL);
     assert(symbol_present(functions, f->name) == 0); // TODO: Introduce name mangling
 
-    symbol_table* new_func = (symbol_table*)malloc(sizeof(symbol_table));
-    new_func->symbol_type = FUNCTION;
+    printf("asserts finished");
+
+    symbol_table* new_func = (symbol_table*)calloc(1, sizeof(symbol_table));
+    symbol_table* local_variables = (symbol_table*)calloc(1, sizeof(symbol_table));
+    
+    new_func->symbol_ty = FUNCTION;
     new_func->name = f->name;
-    new_func->type = f->return_type->kind;
+    new_func->type = f->return_type;
     new_func->scope = 0; // Global scope
 
-    symbol_table* local_variables = (symbol_table*)malloc(sizeof(symbol_table));
+    printf("declared new_func");
     semantic_analysis_stmts(f->local_stmts, functions, variables, local_variables);
 
+    printf("got statements");
+
     new_func->params = semantic_analysis_parameters(f->args);
-    add_symbol_table(functions, new_func);
+    add_symbol(functions, new_func);
+
+    printf("symbol added");
+
 }
 
 
@@ -223,7 +254,8 @@ void semantic_analysis_functions(list* l, symbol_table* functions, symbol_table*
     list* temp = l;
     while (temp != NULL)
     {
-        semantic_analysis_function((fuction_node*)temp->value, functions, variables);
+        fuction_node* f = (fuction_node*)temp->value;
+        semantic_analysis_function(f, functions, variables);
         temp = temp->next;
     }
 }

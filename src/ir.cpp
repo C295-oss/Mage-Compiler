@@ -1,5 +1,9 @@
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
+
 #include <llvm/ADT/APFloat.h>
 #include <llvm/ADT/StringRef.h>
 #include <llvm/Analysis/LoopAnalysisManager.h>
@@ -29,9 +33,12 @@
 #include <llvm/TargetParser/Host.h>
 #include <llvm/Support/FileSystem.h>
 #include <llvm/IR/LegacyPassManager.h>
-
-#include <memory>
-#include <string.h>
+#include <llvm/IR/Module.h>
+#include <llvm/IRReader/IRReader.h>
+#include <llvm/IR/LLVMContext.h>
+#include <llvm/Support/SourceMgr.h>
+#include <llvm/Support/FileSystem.h>
+#include "llvm/Support/VirtualFileSystem.h"
 
 #include "ir.hpp"
 #include "ast.h"
@@ -39,6 +46,15 @@
 using namespace llvm;
 
 static int num_tabs = 0;
+
+
+bool linkWithSystemCall(const std::string& objFile, const std::string& outFile) 
+{
+    std::string cmd = "clang " + objFile + " -o " + outFile;
+    int result = system(cmd.c_str());
+    return result == 0;
+}
+
 
 // CodeGen for Expressions
 
@@ -205,16 +221,19 @@ void codegen_if(stmt_node* stmt)
     printf("codegen_if\n");
     
     Value* cond = codegen_expr(stmt->data.if_stmt.cond);
+    cond = Builder->CreateFCmpONE(cond, ConstantFP::get(*TheContext, APFloat(0.0)), "ifcond");
+
     
     // Ex: if (1)
-    if (cond->getType()->isIntegerTy())
-    { 
-        cond = Builder->CreateFCmpONE(
-            cond,
-            ConstantFP::get(*TheContext, APFloat(0.0)), 
-            "if_stmt"
-        );
-    }
+    // if (cond->getType()->isIntegerTy())
+    // { 
+    //     cond = Builder->CreateFCmpONE(
+    //         cond,
+    //         ConstantFP::get(*TheContext, APFloat(0.0)), 
+    //         "if_stmt"
+    //     );
+    // }
+
 
     // Setup block
     Function* if_func = Builder->GetInsertBlock()->getParent();
@@ -233,10 +252,7 @@ void codegen_if(stmt_node* stmt)
     {
         Builder->CreateBr(mergeBB);
     }
-        
-    // Every block must end with a branch
-    // We branch the merge to exit the if statement.
-    Builder->CreateBr(mergeBB);
+    
 
     // End has been reached. Setting the block up
     // so the rest of the program can continue.
@@ -247,6 +263,8 @@ void codegen_if(stmt_node* stmt)
 
 void codegen_while(stmt_node* stmt)
 {
+    printf("codegen_while\n");
+
     Value* cond = codegen_expr(stmt->data.while_stmt.cond);
     Function* while_func = Builder->GetInsertBlock()->getParent();
 
@@ -288,6 +306,8 @@ void codegen_while(stmt_node* stmt)
 
 void codegen_do_while(stmt_node* stmt)
 {
+    printf("codegen_do_while\n");
+
     Value* end_val = codegen_expr(stmt->data.loop_stmt.cond);
 
     Function* do_func = Builder->GetInsertBlock()->getParent();
@@ -328,6 +348,8 @@ void codegen_do_while(stmt_node* stmt)
 
 void codegen_loop(stmt_node* stmt)
 {
+    printf("codegen_loop\n");
+
     Value* end_val = codegen_expr(stmt->data.loop_stmt.cond);
     
 
@@ -379,9 +401,14 @@ void codegen_loop(stmt_node* stmt)
 }
 
 
-void codegen_loc_var_declare(stmt_node* stmt)
+Value* codegen_loc_var_declare(stmt_node* stmt)
 {
-    assert("codegen_loc_var_declare: TODO");
+    printf("codegen_codegen_loc_var_declare\n");
+
+    Value* end_val = codegen_expr(stmt->data.loc_var_declare_stmt.val);
+    Value* v = NamedValues[stmt->data.loc_var_declare_stmt.name];
+
+    return v;
 }
 
 
@@ -399,6 +426,8 @@ void codegen_funcall(stmt_node* stmt)
 
 void codegen_print(stmt_node* stmt)
 {    
+    printf("codegen_print\n");
+
     Value* print_val = codegen_expr(stmt->data.print_expr_stmt);
     
     auto ptr = PointerType::get(*TheContext, 0);
@@ -420,6 +449,8 @@ void codegen_print(stmt_node* stmt)
 
 void codegen_stmts(list* lst)
 {
+    printf("codegen_stmts\n");
+
     if (lst == NULL) { return; }
 
     list* temp = lst;
@@ -435,6 +466,8 @@ void codegen_stmts(list* lst)
 
 void codegen_stmt(stmt_node* stmt)
 {
+    printf("codegen_stmt\n");
+
     if (stmt == NULL) { return; }
 
     switch(stmt->kind)
@@ -478,6 +511,8 @@ void codegen_stmt(stmt_node* stmt)
 
 void init_codegen(const std::string &moduleName)
 {
+    printf("init_codegen\n");
+
     TheContext = std::make_unique<LLVMContext>();
     TheModule = std::make_unique<Module>(moduleName, *TheContext);
     Builder = std::make_unique<IRBuilder<>>(*TheContext);
@@ -486,6 +521,8 @@ void init_codegen(const std::string &moduleName)
 
 void llvm_optimizaitons(llvm::Function& MainFunc)
 {
+    printf("llvm_optimizations\n");
+
     // LLVM supports per-function passes
 
     // The FunctionPassManager holds and organizes the LLVM optimizations
@@ -538,9 +575,16 @@ void llvm_optimizaitons(llvm::Function& MainFunc)
 }
 
 
-void ast_to_ir(program *p, std::string exe_name)
+void ast_to_ir(program *p, char* name)
 {
+    std::string exe_name;
+    exe_name = name;
+
+    printf("ast_to_ir\n");
+
     init_codegen("Mage");
+
+    printf("init_codegen finished\n");
 
     // specify architecture to target
     // target triple: <arch><sub>-<vendor>-<sys>-<abi>
@@ -561,7 +605,8 @@ void ast_to_ir(program *p, std::string exe_name)
     // TargetRegistry or we have a bogus target triple.
     if (!Target) 
     {
-        assert(0 == 1);
+        fprintf(stdout, "IR ERROR: Could not find requested target.");
+        assert(0);
     }
 
     auto CPU = "generic";
@@ -570,6 +615,9 @@ void ast_to_ir(program *p, std::string exe_name)
     TargetOptions opt;
     auto TargetMachine = Target->createTargetMachine(TargetTriple, CPU, Features, opt, Reloc::PIC_);
 
+    
+    TheModule->setDataLayout(TargetMachine->createDataLayout());
+    TheModule->setTargetTriple(TargetTriple);
 
     // defining target and data layout. Not necessary,
     //      but a recommended as opimizations benefit from knowing 
@@ -594,40 +642,58 @@ void ast_to_ir(program *p, std::string exe_name)
     Builder->CreateRet(ConstantInt::get(*TheContext, APInt(32, 0)));
 
 
+    printf("PRE-OPTIMIZATIONS: \n\n");
+    TheModule->print(outs(), nullptr);
+
     // Run optimizations
-    printf("Running built-in LLVM optimizations.\n\n");
     llvm_optimizaitons(*MainFunc);
 
 
-    // Print all of the generated code -- done for debugging.
-    // printf("IR built. printing out: \n\n");
-    // TheModule->print(errs(), nullptr);
+    printf("\n\nPOST OPTIMIZATIONS: \n\n");
+    TheModule->print(outs(), nullptr);
 
 
-    printf("Defining file to write to.\n\n");
-    // defining where we write a file to
-    auto Filename = exe_name;
+    std::string VerifyErr;
+    raw_string_ostream VerifyStream(VerifyErr);
+    if (verifyModule(*TheModule, &VerifyStream)) 
+    {
+        fprintf(stderr, "Module verification failed:\n%s\n", VerifyErr.c_str());
+        return;
+    }
+    
+
+    auto Filename = "test.o"; // TODO: Have the actual file name.
     std::error_code EC;
-    raw_fd_ostream dest(Filename, EC, sys::fs::OpenFlags::OF_None);
+    
+    {    
+        // defining where we write a file to
+        raw_fd_ostream dest(Filename, EC, sys::fs::OF_None | sys::fs::OF_Text);
+        if (EC) 
+        {
+            fprintf(stderr, "Could not open file: %s\n", EC.message().c_str());
+            return;
+        }
 
-    if (EC) 
-    {
-        printf("Could not open file: %s\n\n", exe_name.c_str());
-        assert(0 == 1);
+
+        legacy::PassManager pass;
+        auto FileType = CodeGenFileType::ObjectFile;
+
+        fprintf(stdout, "1");
+        if (TargetMachine->addPassesToEmitFile(pass, dest, nullptr, FileType)) 
+        {
+            fprintf(stderr, "TargetMachine can't emit a file of this type\n");
+            assert(0);
+        }
+
+        pass.run(*TheModule);
+        dest.flush();
+        dest.close();
+
+        // Link the object file to create an executable
+        if (!linkWithSystemCall("./test.o", "test"))
+        {
+            fprintf(stderr, "ERROR: Unable to link via system call.\n");
+            assert(0);
+        }
     }
-
-
-    // Pass that emits object code
-    printf("Pass that emits object code.\n\n");
-    legacy::PassManager pass;
-    auto FileType = CodeGenFileType::ObjectFile;
-
-    if (TargetMachine->addPassesToEmitFile(pass, dest, nullptr, FileType))
-    {
-
-        printf("TargetMachine can't emit a file of this type");
-        assert(0 == 1);
-    }
-    pass.run(*TheModule);
-    dest.flush();
 }

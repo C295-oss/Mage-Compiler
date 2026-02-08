@@ -37,6 +37,8 @@ add_executable(mage
     src/semantic_analysis.c
     src/semantic_type_checking.c
     src/ir.cpp
+    src/error_handling.c
+    src/symbol.c
     ${BISON_Mage_OUTPUTS}
     ${FLEX_Lexer_OUTPUTS}
 )
