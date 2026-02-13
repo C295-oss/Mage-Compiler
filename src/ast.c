@@ -203,7 +203,7 @@ stmt_node* DoWhileStmtNode(list* block, expr_node* cond)
 stmt_node* LoopStmtNode(expr_node* cond, list* block)
 {
     stmt_node* node = malloc(sizeof(stmt_node));
-    node->kind = while_stmt;
+    node->kind = loop_stmt;
     node->data.while_stmt.cond = cond;
     node->data.while_stmt.block = block;
     return node;

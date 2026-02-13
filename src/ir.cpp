@@ -223,17 +223,6 @@ void codegen_if(stmt_node* stmt)
     Value* cond = codegen_expr(stmt->data.if_stmt.cond);
     cond = Builder->CreateFCmpONE(cond, ConstantFP::get(*TheContext, APFloat(0.0)), "ifcond");
 
-    
-    // Ex: if (1)
-    // if (cond->getType()->isIntegerTy())
-    // { 
-    //     cond = Builder->CreateFCmpONE(
-    //         cond,
-    //         ConstantFP::get(*TheContext, APFloat(0.0)), 
-    //         "if_stmt"
-    //     );
-    // }
-
 
     // Setup block
     Function* if_func = Builder->GetInsertBlock()->getParent();
@@ -266,6 +255,8 @@ void codegen_while(stmt_node* stmt)
     printf("codegen_while\n");
 
     Value* cond = codegen_expr(stmt->data.while_stmt.cond);
+    cond = Builder->CreateFCmpONE(cond, ConstantFP::get(*TheContext, APFloat(0.0)), "ifcond");
+
     Function* while_func = Builder->GetInsertBlock()->getParent();
 
 
@@ -277,14 +268,9 @@ void codegen_while(stmt_node* stmt)
     Builder->CreateBr(pre_whileBB);
     Builder->SetInsertPoint(pre_whileBB);
 
-    Value* condV = Builder->CreateFCmpONE(
-      cond,
-      ConstantFP::get(*TheContext, APFloat(0.0)), 
-      "while_stmt");
-
 
     Builder->CreateCondBr(
-        condV,
+        cond,
         while_loopBB, 
         post_whileBB
     );
@@ -350,54 +336,43 @@ void codegen_loop(stmt_node* stmt)
 {
     printf("codegen_loop\n");
 
-    Value* end_val = codegen_expr(stmt->data.loop_stmt.cond);
+    Value* start_val = ConstantFP::get(*TheContext, APFloat(0.0)); 
+
+    Function *TheFunc = Builder->GetInsertBlock()->getParent();
     
-
-    AllocaInst* Alloca = Builder->CreateAlloca(Type::getFloatTy(*TheContext), nullptr, "loop_stmt");
-    Builder->CreateStore(ConstantFP::get(*TheContext, APFloat(0.0)), Alloca);
-
-
-    // Setup block
-    Function* loop_func = Builder->GetInsertBlock()->getParent();
-
-    BasicBlock* pre_loopBB  = BasicBlock::Create(*TheContext, "loop_stmt");
-    BasicBlock* loop_bodyBB = BasicBlock::Create(*TheContext, "loop_stmt", loop_func);
-    BasicBlock* post_LoopBB = BasicBlock::Create(*TheContext, "loop_stmt");
-
-    
-    // Check if the current loop val matches the end_val
-    Builder->CreateBr(pre_loopBB);
-    Builder->SetInsertPoint(pre_loopBB);
-
-    Value* cond = Builder->CreateFCmpONE(
-        end_val,
-        Builder->CreateLoad(Type::getFloatTy(*TheContext), Alloca, "loop_stmt")
+    BasicBlock* pre_header_bb = Builder->GetInsertBlock();
+    BasicBlock* body_bb       = BasicBlock::Create(
+        *TheContext,
+        "loop_stmt",
+        TheFunc
     );
-    Builder->CreateCondBr(cond, post_LoopBB, loop_bodyBB);
 
+    // Fall straight into the loop body
+    Builder->CreateBr(body_bb);
+    Builder->SetInsertPoint(body_bb);
 
-    // Create an unconditional 'br label X' instruction.
-    // Falls through to the loop statements
-    Builder->CreateBr(loop_bodyBB);
-    // This specifies that created instructions should be appended to the end of the specified block.
-    Builder->SetInsertPoint(loop_bodyBB);
+    PHINode* variable = Builder->CreatePHI(Type::getDoubleTy(*TheContext), 2);
+    variable->addIncoming(start_val, pre_header_bb);
+    // Value* old_val = start_val;
+
     codegen_stmts(stmt->data.loop_stmt.block);
 
 
-    // Increment the loop counter
     Value* step_val = ConstantFP::get(*TheContext, APFloat(1.0));
-    Value* curr_val = Builder->CreateLoad(Type::getFloatTy(*TheContext), Alloca, "loop_stmt");
-    Value* next_val = Builder->CreateFAdd(curr_val, step_val, "loop_stmt");
-    Builder->CreateStore(next_val, Alloca);
+    Value* next_val = Builder->CreateFAdd(variable, step_val, "loop_stmt");
+
+    // check end condition
     
-    // Jumping back to checking the loop counter post-increment
-    Builder->CreateBr(pre_loopBB);
+    Value* end_val = codegen_expr(stmt->data.loop_stmt.cond);
+    end_val= Builder->CreateFCmpONE(next_val, end_val, "loop_stmt");    
 
-
-    // End has been reached. Setting the block up
-    // so the rest of the program can continue.
-    loop_func->insert(loop_func->end(), post_LoopBB);
-    Builder->SetInsertPoint(post_LoopBB);
+    BasicBlock *post_loop_bb = Builder->GetInsertBlock();
+    BasicBlock *after_bb = BasicBlock::Create(*TheContext, "afterloop", TheFunc);
+    
+    // conditional branch at end of post_loop_bb
+    Builder->CreateCondBr(end_val, body_bb, after_bb);
+    variable->addIncoming(next_val, post_loop_bb);
+    Builder->SetInsertPoint(after_bb);
 }
 
 
@@ -646,11 +621,11 @@ void ast_to_ir(program *p, char* name)
     TheModule->print(outs(), nullptr);
 
     // Run optimizations
-    llvm_optimizaitons(*MainFunc);
+    // llvm_optimizaitons(*MainFunc);
 
 
-    printf("\n\nPOST OPTIMIZATIONS: \n\n");
-    TheModule->print(outs(), nullptr);
+    // printf("\n\nPOST OPTIMIZATIONS: \n\n");
+    // TheModule->print(outs(), nullptr);
 
 
     std::string VerifyErr;
