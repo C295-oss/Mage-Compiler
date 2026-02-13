@@ -254,39 +254,29 @@ void codegen_while(stmt_node* stmt)
 {
     printf("codegen_while\n");
 
-    Value* cond = codegen_expr(stmt->data.while_stmt.cond);
-    cond = Builder->CreateFCmpONE(cond, ConstantFP::get(*TheContext, APFloat(0.0)), "ifcond");
-
-    Function* while_func = Builder->GetInsertBlock()->getParent();
-
-
-    BasicBlock* pre_whileBB  = BasicBlock::Create(*TheContext);
-    BasicBlock* while_loopBB = BasicBlock::Create(*TheContext);
-    BasicBlock* post_whileBB = BasicBlock::Create(*TheContext);
-
-
-    Builder->CreateBr(pre_whileBB);
-    Builder->SetInsertPoint(pre_whileBB);
-
-
-    Builder->CreateCondBr(
-        cond,
-        while_loopBB, 
-        post_whileBB
+    Function *TheFunc = Builder->GetInsertBlock()->getParent();
+    
+    BasicBlock* pre_header_bb = Builder->GetInsertBlock();
+    BasicBlock* body_bb       = BasicBlock::Create(
+        *TheContext,
+        "while_stmt",
+        TheFunc
     );
 
+    // Fall straight into the loop body
+    Builder->CreateBr(body_bb);
+    Builder->SetInsertPoint(body_bb);
 
-    Builder->CreateBr(while_loopBB);
-    Builder->SetInsertPoint(while_loopBB);
-    codegen_stmts(stmt->data.while_stmt.block);
+    codegen_stmts(stmt->data.loop_stmt.block);
 
-
-    Builder->CreateBr(post_whileBB);
-
-    // End has been reached. Setting the block up
-    // so the rest of the program can continue.
-    while_func->insert(while_func->end(), post_whileBB);
-    Builder->SetInsertPoint(post_whileBB);
+    Value* cond_val = codegen_expr(stmt->data.loop_stmt.cond);
+    Value* is_over = Builder->CreateFCmpONE(cond_val, ConstantFP::get(*TheContext, APFloat(0.0)), "while_stmt");    
+    
+    BasicBlock *post_loop_bb = Builder->GetInsertBlock();
+    BasicBlock *after_bb = BasicBlock::Create(*TheContext, "while_stmt", TheFunc);
+    
+    Builder->CreateCondBr(is_over, body_bb, after_bb);    
+    Builder->SetInsertPoint(after_bb);
 }
 
 
@@ -362,6 +352,7 @@ void codegen_loop(stmt_node* stmt)
     Value* next_val = Builder->CreateFAdd(variable, step_val, "loop_stmt");
 
     // check end condition
+    // Comparing to stepped value. If it is true, jump to end. if false, jump back to body.
     
     Value* end_val = codegen_expr(stmt->data.loop_stmt.cond);
     end_val= Builder->CreateFCmpONE(next_val, end_val, "loop_stmt");    
