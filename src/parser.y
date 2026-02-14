@@ -186,9 +186,9 @@ type:
 expr:
     INT                                                                                 { $$ = IntNode($1);                             }
     | DOUBLE                                                                            { $$ = DoubleNode($1);                          }
-    | NAME                                                                              { $$ = NameNode($1);                            }
     | STRING                                                                            { $$ = StringNode($1);                          }
-
+    | NAME                                                                              { $$ = NameNode($1);                            }
+    
     | expr GT expr                                                                      { $$ = BinaryOpNode($1,gt_op,$3);               }
     | expr GE expr                                                                      { $$ = BinaryOpNode($1,ge_op,$3);               }
     | expr LT expr                                                                      { $$ = BinaryOpNode($1,lt_op,$3);               }

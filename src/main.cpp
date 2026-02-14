@@ -67,10 +67,10 @@ int main(int argc, char** argv)
     printf("Semantic Analysis/Type Checking\n");
     
     printf("semantic analysis\n");
-    semantic_analysis(&p, functions, variables);
+    semantic_analysis(&p, &functions, &variables);
     
     printf("type checking\n");
-    semantic_type_check(&p, functions, variables);
+    semantic_type_check(&p, &functions, &variables);
 
     // AST to IR Tree -> IR
     printf("AST to IR Tree -> IR\n");

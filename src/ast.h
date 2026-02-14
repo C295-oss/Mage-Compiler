@@ -142,6 +142,7 @@ typedef struct stmt_node
 			int is_static; 
 			int is_const; 
 		} loc_var_declare_stmt;
+		
 	} data;
 	
 } stmt_node;

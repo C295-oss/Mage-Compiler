@@ -8,6 +8,6 @@
 #include "ast.h"
 #include "symbol.h"
 
-void semantic_analysis(program* p, symbol_table* functions, symbol_table* variables);
+void semantic_analysis(program* p, symbol_table** functions, symbol_table** variables);
 
 #endif

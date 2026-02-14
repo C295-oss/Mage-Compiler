@@ -3,19 +3,26 @@
 
 type_node* semantic_type_check_expr(expr_node* e, symbol_table* functions, symbol_table* global, symbol_table* local)
 {
+    printf("semantic_type_check_expr\n");
+
     if (!e) return NULL;
 
     switch(e->kind)
     {
         case int_expr:
+            printf("int\n");
             return IntTypeNode();
         case double_expr:
+            printf("double\n");
             return DoubleTypeNode();
         case str_expr:
+            printf("str\n");
             return StrTypeNode();
         case void_expr:
+            printf("void\n");
             return VoidTypeNode();
         case unop_expr:
+            printf("unop\n");
             return semantic_type_check_expr(e->data.un_ops.val, functions, global, local);
 
         case binop_expr:
@@ -28,43 +35,44 @@ type_node* semantic_type_check_expr(expr_node* e, symbol_table* functions, symbo
                 return res_lhs;
             }
         case name_expr:
-            printf("name_expr\n");
-            symbol_table* symbol;
-            if ((symbol = get_symbol(local, e->data.string_val)) == NULL)
-            {
-                symbol = get_symbol(global, e->data.string_val);
-            }
+            {    
+                printf("name_expr - %s\n", e->data.string_val);
+                symbol_table* sym;
+                if ((sym = get_symbol(local, e->data.string_val)) == NULL)
+                {
+                    sym = get_symbol(global, e->data.string_val);
+                }
 
-            if (symbol == NULL)
-            {
-                fprintf(stderr, "Error: Undefined variable '%s'\n", e->data.string_val);
-                return NULL;
-            }
+                if (sym == NULL)
+                {
+                    fprintf(stderr, "Error: Undefined variable '%s'\n", e->data.string_val);
+                    return NULL;
+                }
 
-
-            printf("symbol->type - %d\n", symbol->type);
-            return symbol->type;
-                
+                printf("symbol->type - %d\n", sym->type);
+                return sym->type;
+            }    
         case function_call_expr:
-            printf("function_call_expr\n");
-            symbol_table* sym = get_symbol(functions, e->data.function_call.name);
-
-            // Checking the types each argument in the function call
-
-            parameter* actual = symbol->params;
-            list* expected = e->data.function_call.args;
-            
-            while (actual && expected)
             {
-                param* p = (param*)expected->value;
-                assert(actual->type == p->type);
+                printf("function_call_expr\n");
+                symbol_table* sym = get_symbol(functions, e->data.function_call.name);
 
-                expected = expected->next;
-                actual = actual->next;
+                // Checking the types each argument in the function call
+
+                parameter* actual = sym->params;
+                list* expected = e->data.function_call.args;
+                
+                while (actual && expected)
+                {
+                    param* p = (param*)expected->value;
+                    assert(actual->type == p->type);
+
+                    expected = expected->next;
+                    actual = actual->next;
+                }
+                assert(actual == NULL && expected == NULL);
+                return sym->type;
             }
-            assert(actual == NULL && expected == NULL);
-            return symbol->type;
-
         default:
             // TODO: ADD AN ERROR CODE
             assert(0);
@@ -84,7 +92,7 @@ void semantic_type_check_stmt(stmt_node* s, symbol_table* functions, symbol_tabl
                 assert(local != NULL); // returning from function    
                 type_node* res = semantic_type_check_expr(s->data.return_stmt, functions, global, local);
 
-                if (res != IntTypeNode() || res != DoubleTypeNode() || res != StrTypeNode())
+                if (res != IntTypeNode() && res != DoubleTypeNode() && res != StrTypeNode())
                 {
                     // TODO: Make an error message
                     assert(0);
@@ -136,8 +144,12 @@ void semantic_type_check_stmt(stmt_node* s, symbol_table* functions, symbol_tabl
             }
         case loop_stmt:
             {
+                printf("loop_stmt\n");
+
+
                 type_node* res = semantic_type_check_expr(s->data.loop_stmt.cond, functions, global, local);
-    
+                printf("type_node* res - %s\n", res->kind);
+
                 if (res == NULL)
                 {
                     fprintf(stderr, "Error: Invalid loop condition\n");
@@ -175,8 +187,11 @@ void semantic_type_check_stmt(stmt_node* s, symbol_table* functions, symbol_tabl
                 type_node* expected = s->data.loc_var_declare_stmt.type;
                 type_node* actual = semantic_type_check_expr(s->data.loc_var_declare_stmt.val, functions, global, local);
                 
+                printf("loc_var_declare_stmt : %s\n", TypeToString(actual));
+
                 if (actual != expected)
                 {
+                    printf("loc_var_declare_stmt : we fucked up");
                     assert(0);
                 }
                 break;
@@ -204,7 +219,7 @@ void semantic_type_check_stmts(list* l, symbol_table* functions, symbol_table* g
 
 void semantic_type_check_function(fuction_node* f, symbol_table* functions, symbol_table* variables)
 {
-    symbol_table* local_variables = (symbol_table*)malloc(sizeof(symbol_table));
+    symbol_table* local_variables = NULL;
     semantic_type_check_stmts(f->local_stmts, functions, variables, local_variables);
 }
 
@@ -222,8 +237,8 @@ void semantic_type_check_functions(list* l, symbol_table* functions, symbol_tabl
 }
 
 
-void semantic_type_check(program* p, symbol_table* functions, symbol_table* variables)
+void semantic_type_check(program* p, symbol_table** functions, symbol_table** variables)
 {
-    semantic_type_check_functions(p->program_block, functions, variables);
-    semantic_type_check_stmts(p->program_block, functions, variables, NULL);
+    semantic_type_check_functions(p->program_block, *functions, *variables);
+    semantic_type_check_stmts(p->program_block, *functions, *variables, NULL);
 }

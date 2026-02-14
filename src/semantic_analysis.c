@@ -110,7 +110,7 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
             break;
         case loop_stmt:
             assert(s->data.loop_stmt.cond != NULL);
-            assert(s->data.loop_stmt.block != NULL);            
+            assert(s->data.loop_stmt.block != NULL);
             semantic_analysis_expr(s->data.loop_stmt.cond, functions, global, local);
             semantic_analysis_stmts(s->data.loop_stmt.block, functions, global, local);
             break;
@@ -137,21 +137,20 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
                 assert(symbol_present(local, s->data.loc_var_declare_stmt.name) == 0);
 
                 // Adding variable to local symbol table
-                
+
                 symbol_table* new_var = (symbol_table*)calloc(1, sizeof(symbol_table)); // (symbol_table*)malloc(sizeof(symbol_table));
                 new_var->symbol_ty = VARIABLE;
                 new_var->name = s->data.loc_var_declare_stmt.name;
                 new_var->type = s->data.loc_var_declare_stmt.type;
-                new_var->scope = 1; // Local scope
+                new_var->scope = -1; // Local scope
                 new_var->next = NULL;
-
+    
                 add_symbol(local, new_var);
 
                 printf("DEBUG: Added variable '%s' with type kind=%d, type=%s\n", 
                     new_var->name, 
                     new_var->type ? new_var->type->kind : -1,
                     TypeToString(new_var->type));
-                
                 
                 semantic_analysis_expr(s->data.loc_var_declare_stmt.val, functions, global, local);
                 break;
@@ -234,12 +233,14 @@ void semantic_analysis_function(fuction_node* f, symbol_table* functions, symbol
     printf("asserts finished");
 
     symbol_table* new_func = (symbol_table*)calloc(1, sizeof(symbol_table));
-    symbol_table* local_variables = (symbol_table*)calloc(1, sizeof(symbol_table));
+    symbol_table* local_variables = NULL;
     
     new_func->symbol_ty = FUNCTION;
     new_func->name = f->name;
     new_func->type = f->return_type;
     new_func->scope = 0; // Global scope
+
+    add_symbol(functions, new_func);
 
     printf("declared new_func");
     semantic_analysis_stmts(f->local_stmts, functions, variables, local_variables);
@@ -247,7 +248,6 @@ void semantic_analysis_function(fuction_node* f, symbol_table* functions, symbol
     printf("got statements");
 
     new_func->params = semantic_analysis_parameters(f->args);
-    add_symbol(functions, new_func);
 
     printf("symbol added");
 
@@ -268,8 +268,8 @@ void semantic_analysis_functions(list* l, symbol_table* functions, symbol_table*
 }
 
 
-void semantic_analysis(program* p, symbol_table* functions, symbol_table* variables)
+void semantic_analysis(program* p, symbol_table** functions, symbol_table** variables)
 {
-    semantic_analysis_functions(p->functions, functions, variables);
-    semantic_analysis_stmts(p->program_block, functions, variables, NULL);
+    semantic_analysis_functions(p->functions, *functions, *variables);
+    semantic_analysis_stmts(p->program_block, *functions, *variables, NULL);
 }
