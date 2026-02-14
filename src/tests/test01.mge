@@ -1,4 +1,7 @@
-while (1)
+
+let x: int = 100;
+
+for (x)
 {
-    print("Hello, world\n");
+    print("Pear Milk\n");
 }

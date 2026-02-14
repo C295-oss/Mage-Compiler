@@ -31,7 +31,7 @@ typedef struct symbol_table
     type_node* type;          
 
     symbol_table* next;
-    enum symbol_type*  symbol_ty; 
+    enum symbol_type  symbol_ty; 
     parameter*    params;
 
     int num_params;

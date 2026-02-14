@@ -36,7 +36,10 @@ void semantic_analysis_expr(expr_node* e, symbol_table* functions, symbol_table*
 
             if (symbol_present(local, e->data.string_val) == 0)
             {
-                assert(symbol_present(global, e->data.string_val) != 0);
+                if (symbol_present(global, e->data.string_val) == 0)
+                {
+                    assert(0);
+                }
             }
             break;
         case str_expr:
@@ -50,7 +53,7 @@ void semantic_analysis_expr(expr_node* e, symbol_table* functions, symbol_table*
             
             int arg_count = 0;
             list* temp_actual = e->data.function_call.args;
-            list* temp_expected = get_symbol(functions, e->data.function_call.name);
+            list* temp_expected = (list*)get_symbol(functions, e->data.function_call.name);
             
             while (temp_actual && temp_expected)
             {
@@ -118,7 +121,10 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
 
             if (symbol_present(local, s->data.assign_stmt.name) == 0)
             {
-                assert(symbol_present(global, s->data.assign_stmt.name) != 0);
+                if(symbol_present(global, s->data.assign_stmt.name) == 0)
+                {
+                    assert(0);
+                }
             }
             
             semantic_analysis_expr(s->data.assign_stmt.val, functions, global, local);
@@ -137,7 +143,15 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
                 new_var->name = s->data.loc_var_declare_stmt.name;
                 new_var->type = s->data.loc_var_declare_stmt.type;
                 new_var->scope = 1; // Local scope
+                new_var->next = NULL;
+
                 add_symbol(local, new_var);
+
+                printf("DEBUG: Added variable '%s' with type kind=%d, type=%s\n", 
+                    new_var->name, 
+                    new_var->type ? new_var->type->kind : -1,
+                    TypeToString(new_var->type));
+                
                 
                 semantic_analysis_expr(s->data.loc_var_declare_stmt.val, functions, global, local);
                 break;
@@ -149,7 +163,7 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
 
                 int arg_count = 0;
                 list* temp_actual = s->data.fun_call_stmt.args;
-                list* temp_expected = get_symbol(functions, s->data.fun_call_stmt.name);
+                list* temp_expected = (list*)get_symbol(functions, s->data.fun_call_stmt.name);
                 
                 while (temp_actual && temp_expected)
                 {
@@ -163,7 +177,7 @@ void semantic_analysis_stmt(stmt_node* s, symbol_table* functions, symbol_table*
                 break;
             }
         default:
-            printf("semantic_analysis_stmt: Either you or the dev messed up. -_-");
+            printf("semantic_analysis_stmt: The dev messed up. -_-\n");
             assert(0);   
     }
 }
@@ -175,13 +189,6 @@ void semantic_analysis_stmts(list* l, symbol_table* functions, symbol_table* glo
 
     semantic_analysis_stmt(l->value, functions, global_vars, local_variables);
     semantic_analysis_stmts(l->next, functions, global_vars, local_variables);
-}
-
-
-// Handles global variables definitions
-void semantic_analysis_variables(list* l, symbol_table* functions, symbol_table* variables)
-{
-
 }
 
 

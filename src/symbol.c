@@ -2,7 +2,7 @@
 
 int symbol_present(symbol_table* table, char* name)
 {
-    symbol_table* temp = table->next;
+    symbol_table* temp = table;
     
     while (temp)
     {
@@ -19,7 +19,7 @@ int symbol_present(symbol_table* table, char* name)
 
 symbol_table* get_symbol(symbol_table* table, char* name)
 {
-    symbol_table* temp = table->next;
+    symbol_table* temp = table;
     
     while (temp)
     {
@@ -36,8 +36,14 @@ symbol_table* get_symbol(symbol_table* table, char* name)
 
 void add_symbol(symbol_table* table, symbol_table* member)
 {
-    symbol_table* temp = table->next;
+    symbol_table* temp = table;
     
+    if (temp == NULL)
+    {
+        table = member;
+        return;
+    }
+
     while (temp->next != NULL)
     {
         temp = temp->next;

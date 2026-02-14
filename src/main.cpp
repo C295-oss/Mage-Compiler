@@ -15,19 +15,23 @@ extern "C"
 
     int yyparse();
     int yylex();
-    FILE* src_code;
-    extern FILE* yyin;
-    program p;
 
-    symbol_table* functions = (symbol_table*)calloc(1, sizeof(symbol_table));
-    symbol_table* variables = (symbol_table*)calloc(1, sizeof(symbol_table));
+    extern FILE* yyin;
+    symbol_table* functions = NULL;
+    symbol_table* variables = NULL;
 }
 
+program p;
+FILE* src_code;
 
 int main(int argc, char** argv)
 {
     char* file_name;
     char* out_name;
+
+    functions = (symbol_table*)calloc(1, sizeof(symbol_table));
+    variables = (symbol_table*)calloc(1, sizeof(symbol_table));
+
 
     // Handle user input
     switch (argc)

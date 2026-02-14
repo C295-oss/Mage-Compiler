@@ -86,6 +86,7 @@
 	"~"                     { return TILDE; }
 	"!"                     { return NOT; }
 	";"						{ return SEMICOLON; }
+	":"						{ return COLON; }
 	"."                     { return PERIOD; }
 	","						{ return COMMA; }
 	"+"                     { return ADD; }

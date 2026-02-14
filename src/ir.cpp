@@ -152,7 +152,12 @@ Value* codegen_binop(expr_node* expr)
 
 Value* codegen_name(expr_node* expr)
 {
-    assert(false);
+    // Checking if a mapping between a string name 
+    // and a value already exists or is in scope.
+    Value* value = NamedValues[expr->data.string_val];
+
+    if(!value) { return nullptr; }
+    return value;
 }
 
 

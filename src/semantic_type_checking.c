@@ -20,6 +20,7 @@ type_node* semantic_type_check_expr(expr_node* e, symbol_table* functions, symbo
 
         case binop_expr:
             {
+                printf("binop_expr\n");
                 type_node* res_lhs = semantic_type_check_expr(e->data.bin_ops.lhs, functions, global, local);
                 type_node* res_rhs = semantic_type_check_expr(e->data.bin_ops.rhs, functions, global, local);
 
@@ -27,16 +28,25 @@ type_node* semantic_type_check_expr(expr_node* e, symbol_table* functions, symbo
                 return res_lhs;
             }
         case name_expr:
-            
+            printf("name_expr\n");
             symbol_table* symbol;
             if ((symbol = get_symbol(local, e->data.string_val)) == NULL)
             {
                 symbol = get_symbol(global, e->data.string_val);
             }
+
+            if (symbol == NULL)
+            {
+                fprintf(stderr, "Error: Undefined variable '%s'\n", e->data.string_val);
+                return NULL;
+            }
+
+
+            printf("symbol->type - %d\n", symbol->type);
             return symbol->type;
                 
         case function_call_expr:
-            
+            printf("function_call_expr\n");
             symbol_table* sym = get_symbol(functions, e->data.function_call.name);
 
             // Checking the types each argument in the function call
@@ -127,13 +137,34 @@ void semantic_type_check_stmt(stmt_node* s, symbol_table* functions, symbol_tabl
         case loop_stmt:
             {
                 type_node* res = semantic_type_check_expr(s->data.loop_stmt.cond, functions, global, local);
-                if (res != IntTypeNode())
+    
+                if (res == NULL)
                 {
-                    // TODO: Make an error message
+                    fprintf(stderr, "Error: Invalid loop condition\n");
                     assert(0);
                 }
+                
+                // Compare the KIND, not the pointer
+                if (res->kind != int_type && res->kind != double_type)
+                {
+                    printf("Error: Loop condition must be numeric, got %s\n", TypeToString(res));
+                    assert(0);
+                }
+                
                 semantic_type_check_stmts(s->data.loop_stmt.block, functions, global, local);
                 break;
+
+                // type_node* res = semantic_type_check_expr(s->data.loop_stmt.cond, functions, global, local);
+                // if (res != IntTypeNode() && res != DoubleTypeNode())
+                // {
+
+                //     printf("Managable - %s\n", TypeToString(res));
+                //     printf("%s\n", s->data.loop_stmt.cond->data.string_val);
+                //     // TODO: Make an error message
+                //     assert(0);
+                // }
+                // semantic_type_check_stmts(s->data.loop_stmt.block, functions, global, local);
+                // break;
             }
         case assign_stmt:
             // I should check if this exists
@@ -141,16 +172,21 @@ void semantic_type_check_stmt(stmt_node* s, symbol_table* functions, symbol_tabl
             break;
         case loc_var_declare_stmt:
             {
-                type_node* actual = semantic_type_check_expr(s->data.loc_var_declare_stmt.val, functions, global, local);
                 type_node* expected = s->data.loc_var_declare_stmt.type;
-
-                assert(actual == expected);
+                type_node* actual = semantic_type_check_expr(s->data.loc_var_declare_stmt.val, functions, global, local);
+                
+                if (actual != expected)
+                {
+                    assert(0);
+                }
                 break;
             }
         case fun_call_stmt:
+            printf("fun_call_stmt\n");
             symbol_table* symbol = get_symbol(functions, s->data.fun_call_stmt.name);
             assert(symbol->type->kind == void_type);
             break;
+
         default:
             printf("semantic_type_check_stmt: Dev forgot to implement -_-");
             assert(0);   

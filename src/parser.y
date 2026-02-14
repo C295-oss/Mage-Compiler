@@ -162,17 +162,17 @@ stmt:
     | WHILE expr L_CURL_BRAC stmts R_CURL_BRAC                                          { $$ = WhileStmtNode($2, $4);                   }
     | DO L_CURL_BRAC stmts R_CURL_BRAC WHILE expr SEMICOLON                             { $$ = DoWhileStmtNode($3, $6);                 }
     | FOR expr L_CURL_BRAC stmts R_CURL_BRAC                                            { $$ = LoopStmtNode($2, $4);                    }
-    | NAME EQUAL expr SEMICOLON                                                         { $$ = AssignStmtNode($1, $3);                  }
+    | NAME ASSIGN expr SEMICOLON                                                         { $$ = AssignStmtNode($1, $3);                  }
     | NAME L_PAREN args R_PAREN SEMICOLON                                               { $$ = FunCallStmtNode($1, $3);                 }
 
-    | LET NAME COLON type EQUAL expr SEMICOLON                                          { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 0);    }
-    | CONST NAME COLON type EQUAL expr SEMICOLON                                        { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 1);    }
-    | STATIC NAME COLON type EQUAL expr SEMICOLON                                       { $$ = LocVarDeclStmtNode($2, $4, $6, 1, 0);    }
+    | LET NAME COLON type ASSIGN expr SEMICOLON                                          { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 0);    }
+    | CONST NAME COLON type ASSIGN expr SEMICOLON                                        { $$ = LocVarDeclStmtNode($2, $4, $6, 0, 1);    }
+    | STATIC NAME COLON type ASSIGN expr SEMICOLON                                       { $$ = LocVarDeclStmtNode($2, $4, $6, 1, 0);    }
 
-    | NAME ADD EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), add_op, $4)); }                                                     
-    | NAME SUB EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), sub_op, $4)); }
-    | NAME MUL EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), mul_op, $4)); }
-    | NAME DIV EQUAL expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), div_op, $4)); }
+    | NAME ADD ASSIGN expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), add_op, $4)); }                                                     
+    | NAME SUB ASSIGN expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), sub_op, $4)); }
+    | NAME MUL ASSIGN expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), mul_op, $4)); }
+    | NAME DIV ASSIGN expr SEMICOLON                                                     { $$ = AssignStmtNode($1, BinaryOpNode(NameNode($1), div_op, $4)); }
     
     ;
 
