@@ -70,8 +70,8 @@
 %token MOD;
 %token XOR;
 
-/* %token L_BRAC;
-%token R_BRAC; */
+%token L_BRAC;
+%token R_BRAC;
 %token L_PAREN;
 %token R_PAREN;
 %token L_CURL_BRAC;
@@ -152,7 +152,7 @@ func_args:
 
 stmts:
     /* empty */                                                                         { $$ = NULL; }
-    | stmt SEMICOLON stmts                                                              { $$ = ListPrepend($1, $2); }
+    | stmt SEMICOLON stmts                                                              { $$ = ListPrepend($1, $3); }
     ;
 
 stmt:

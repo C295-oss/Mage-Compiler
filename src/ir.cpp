@@ -726,8 +726,8 @@ void ast_to_ir(program *p, char* name)
         return;
     }
     
-
-    auto Filename = "test.o"; // TODO: Have the actual file name.
+    // Defaulting to "a.out" unless specifed
+    auto Filename = "a.out"; 
     std::error_code EC;
     
     {    
