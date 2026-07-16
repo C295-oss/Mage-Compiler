@@ -58,6 +58,18 @@ bool linkWithSystemCall(const std::string& objFile, const std::string& outFile)
 
 // CodeGen for Expressions
 
+static AllocaInst* CreateEntryBlockAlloca(Function* TheFunction, const std::string& VarName, Type* VarType = nullptr) 
+{
+    // If no type is specified, default to double for now
+    if (!VarType) {
+        VarType = Type::getDoubleTy(*TheContext);
+    }
+    
+    IRBuilder<> TmpBuilder(&TheFunction->getEntryBlock(), TheFunction->getEntryBlock().begin());
+    return TmpBuilder.CreateAlloca(VarType, nullptr, VarName);
+}
+
+
 Value* codegen_expr(expr_node* expr);
 
 
@@ -69,11 +81,9 @@ Value* codegen_void(expr_node* expr)
 
 Value* codegen_int(expr_node* expr)
 {
-    // TODO: Did the really quick solution of converting everything to a double
-    
     return ConstantFP::get(
         *TheContext,
-        APFloat(expr->data.int_val + 0.0)
+        APFloat((double)expr->data.int_val)
     );
 }
 
@@ -110,14 +120,21 @@ Value* codegen_unop(expr_node* expr)
 
 Value* codegen_binop(expr_node* expr)
 {
-    printf("codegen_binop\n");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_binop\n");
+    #endif
 
     Value* lhs_val = codegen_expr(expr->data.bin_ops.lhs);
     
-    printf("codegen_binop: got first value\n");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_binop: got first value\n");
+    #endif
+    
     Value* rhs_val = codegen_expr(expr->data.bin_ops.rhs);
 
-    printf("codegen_binop: got second value\n");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_binop: got second value\n");
+    #endif
 
     switch(expr->data.bin_ops.op)
     {
@@ -152,12 +169,22 @@ Value* codegen_binop(expr_node* expr)
 
 Value* codegen_name(expr_node* expr)
 {
-    // Checking if a mapping between a string name 
-    // and a value already exists or is in scope.
-    Value* value = NamedValues[expr->data.string_val];
+    #ifdef DEBUG
+        printf("codegen_name\n");
+    #endif
 
-    if(!value) { return nullptr; }
-    return value;
+    // Look up the address
+    Value* val = NamedValues[expr->data.string_val];
+    if (!val) { 
+        fprintf(stderr, "Error: Unknown variable name '%s'\n", expr->data.string_val);
+        return nullptr; 
+    }
+
+    AllocaInst* Alloca = dyn_cast<AllocaInst>(Alloca);
+    assert(Alloca && "Stored variable in symbol table is not an AllocaInst!");
+
+    // Load the value out of the stack slot
+    return Builder->CreateLoad(Alloca->getAllocatedType(), Alloca, expr->data.string_val);
 }
 
 
@@ -169,30 +196,32 @@ Value* codegen_funcall(expr_node* expr)
 
 Value* codegen_expr(expr_node* expr)
 {
-    printf("codegen_expr\n");
-    
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_expr\n");
+    #endif
+
     switch(expr->kind)
     {
         case expr_node::int_expr:
-            printf("codegen_int\n");
+            fprintf(stdout, "codegen_int\n");
             return codegen_int(expr);
 		case expr_node::double_expr:
-            printf("codegen_double\n");
+            fprintf(stdout, "codegen_double\n");
             return codegen_double(expr);
 		case expr_node::unop_expr:
-            printf("codegen_unop\n");
+            fprintf(stdout, "codegen_unop\n");
             return codegen_unop(expr);
 		case expr_node::binop_expr:
-            printf("codegen_binop\n");
+            fprintf(stdout, "codegen_binop\n");
             return codegen_binop(expr);
 		case expr_node::str_expr:
-            printf("codegen_str\n");
+            fprintf(stdout, "codegen_str\n");
             return codegen_str(expr);
 		case expr_node::name_expr:
-            printf("codegen_name\n");
+            fprintf(stdout, "codegen_name\n");
             return codegen_name(expr);
 		case expr_node::void_expr:
-            printf("codegen_void\n");
+            fprintf(stdout, "codegen_void\n");
             return codegen_void(expr);
 		case expr_node::function_call_expr:
             return codegen_funcall(expr);
@@ -223,7 +252,9 @@ Value* codegen_return(stmt_node* stmt)
 
 void codegen_if(stmt_node* stmt)
 {
-    printf("codegen_if\n");
+    #if DEBUG
+        fprintf(stdout, "codegen_if\n");
+    #endif
     
     Value* cond = codegen_expr(stmt->data.if_stmt.cond);
     cond = Builder->CreateFCmpONE(cond, ConstantFP::get(*TheContext, APFloat(0.0)), "ifcond");
@@ -257,39 +288,54 @@ void codegen_if(stmt_node* stmt)
 
 void codegen_while(stmt_node* stmt)
 {
-    printf("codegen_while\n");
+    #if DEBUG
+        fprintf(stdout, "codegen_while\n");
+    #endif 
 
     Function *TheFunc = Builder->GetInsertBlock()->getParent();
     
-    BasicBlock* pre_header_bb = Builder->GetInsertBlock();
-    BasicBlock* body_bb       = BasicBlock::Create(
-        *TheContext,
-        "while_stmt",
-        TheFunc
+
+    BasicBlock* cond_bb  = BasicBlock::Create(*TheContext, "while_cond", TheFunc);
+    BasicBlock* body_bb  = BasicBlock::Create(*TheContext, "while_body", TheFunc);
+    BasicBlock* after_bb = BasicBlock::Create(*TheContext, "while_end",  TheFunc);
+
+    // Go to the first block which handles the condition.
+    // Tell the builder to insert instructions in that block
+    Builder->CreateBr(cond_bb);
+    Builder->SetInsertPoint(cond_bb);
+    Value* cond_val = codegen_expr(stmt->data.loop_stmt.cond);
+    if(!cond_val) {return;}
+
+    Value* cond_check = Builder->CreateFCmpONE(
+        cond_val, ConstantFP::get(*TheContext, APFloat(0.0)), "while_stmt"
     );
 
-    // Fall straight into the loop body
-    Builder->CreateBr(body_bb);
+    // Create a branch that either goes to the end or into the body.
+    Builder->CreateCondBr(cond_check, body_bb, after_bb);
     Builder->SetInsertPoint(body_bb);
 
     codegen_stmts(stmt->data.loop_stmt.block);
 
-    Value* cond_val = codegen_expr(stmt->data.loop_stmt.cond);
-    Value* is_over = Builder->CreateFCmpONE(cond_val, ConstantFP::get(*TheContext, APFloat(0.0)), "while_stmt");    
+    // If the loop body doesn't want to terminate yet 'return' or 'break'.
+    // Branch back to the condition
+    if(!Builder->GetInsertBlock()->getTerminator())
+    {
+        Builder->CreateBr(cond_bb);
+    }
     
-    BasicBlock *post_loop_bb = Builder->GetInsertBlock();
-    BasicBlock *after_bb = BasicBlock::Create(*TheContext, "while_stmt", TheFunc);
-    
-    Builder->CreateCondBr(is_over, body_bb, after_bb);    
+    // Set insert point after so the program can continue
     Builder->SetInsertPoint(after_bb);
 }
 
 
 void codegen_do_while(stmt_node* stmt)
 {
-    printf("codegen_do_while\n");
+    #if DEBUG
+        fprintf(stdout, "codegen_do_while\n");
+    #endif
 
-    Value* end_val = codegen_expr(stmt->data.loop_stmt.cond);
+    // LLVM IR is SSA, so end_val was generated in whatever block was active before the loop started.
+    // the condition needs to be evaluated after the body runs. 
 
     Function* do_func = Builder->GetInsertBlock()->getParent();
     BasicBlock* do_bodyBB = BasicBlock::Create(*TheContext, "do_while_stmt", do_func);
@@ -299,11 +345,11 @@ void codegen_do_while(stmt_node* stmt)
     Builder->CreateBr(do_bodyBB);
     Builder->SetInsertPoint(do_bodyBB);
     codegen_stmts(stmt->data.do_while_stmt.block);
-
-
     Builder->CreateBr(do_condBB);
-    Builder->SetInsertPoint(do_condBB);
 
+
+    Builder->SetInsertPoint(do_condBB);
+    Value* end_val = codegen_expr(stmt->data.loop_stmt.cond);
 
     Value* cond = Builder->CreateFCmpONE(
         end_val,
@@ -317,19 +363,17 @@ void codegen_do_while(stmt_node* stmt)
         post_doBB
     );
 
-
-    Builder->CreateBr(post_doBB);
-
     // End has been reached. Setting the block up
     // so the rest of the program can continue.
-    do_func->insert(do_func->end(), post_doBB);
     Builder->SetInsertPoint(post_doBB);
 }
 
 
 void codegen_loop(stmt_node* stmt)
 {
-    printf("codegen_loop\n");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_loop\n");
+    #endif
 
     Value* start_val = ConstantFP::get(*TheContext, APFloat(0.0)); 
 
@@ -374,18 +418,49 @@ void codegen_loop(stmt_node* stmt)
 
 Value* codegen_loc_var_declare(stmt_node* stmt)
 {
-    printf("codegen_codegen_loc_var_declare\n");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_codegen_loc_var_declare\n");
+    #endif
 
-    Value* end_val = codegen_expr(stmt->data.loc_var_declare_stmt.val);
-    Value* v = NamedValues[stmt->data.loc_var_declare_stmt.name];
+    Function* TheFunction = Builder->GetInsertBlock()->getParent();
 
-    return v;
+    Value* InitVal = codegen_expr(stmt->data.loc_var_declare_stmt.val);
+    if (!InitVal) { return nullptr; }
+
+    // Create the alloca on the stack
+    AllocaInst* Alloca = CreateEntryBlockAlloca(TheFunction, stmt->data.loc_var_declare_stmt.name, InitVal->getType());
+
+    // Store the initial value
+    Builder->CreateStore(InitVal, Alloca);
+
+    // Save the stack pointer in our symbol table
+    NamedValues[stmt->data.loc_var_declare_stmt.name] = Alloca;
+
+    return InitVal;
 }
 
 
 void codegen_assign(stmt_node* stmt)
 {
-    assert("codegen_assign: TODO");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_assign\n");
+    #endif
+
+    // 1. Find the stack slot for this variable
+    Value* val = NamedValues[stmt->data.assign_stmt.name];
+    if (!val) {
+        fprintf(stderr, "Error: Unknown variable name '%s'\n", stmt->data.assign_stmt.name);
+        return;
+    }
+
+    AllocaInst* Alloca = dyn_cast<AllocaInst>(val);
+    assert(Alloca && "Stored variable in symbol table is not an AllocaInst!");
+
+    // 2. Evaluate the new expression
+    Value* Val = codegen_expr(stmt->data.assign_stmt.val);
+
+    // 3. Store the new value in the stack slot
+    Builder->CreateStore(Val, Alloca);
 }
 
 
@@ -396,31 +471,41 @@ void codegen_funcall(stmt_node* stmt)
 
 
 void codegen_print(stmt_node* stmt)
-{    
-    printf("codegen_print\n");
-
-    Value* print_val = codegen_expr(stmt->data.print_expr_stmt);
+{   
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_print\n");
+    #endif
     
-    auto ptr = PointerType::get(*TheContext, 0);
 
-    const auto printf_type = FunctionType::get(Type::getInt32Ty(*TheContext), {ptr}, true);
-    // creating a symbolic reference.
-    FunctionCallee printf_function = TheModule->getOrInsertFunction("printf", printf_type);
 
-    // LLVM is incomplete by design, and it relies on the linked to find the machine
-    // code for printf in the C libc when the compiled program is ran.
+    // Create a function
+    llvm::FunctionType *funcType = llvm::FunctionType::get(llvm::Type::getInt32Ty(*TheContext), false);
+    llvm::Function *mainFunc = llvm::Function::Create(funcType, llvm::Function::ExternalLinkage, "main", &*TheModule);
 
-    // Variadic: printf is a variadic function (it takes a variable number of args). 
+    // Create basic block
+    llvm::BasicBlock *entry = llvm::BasicBlock::Create(*TheContext, "entry", mainFunc);
+    Builder->SetInsertPoint(entry);
 
-    Function* print_func = Builder->GetInsertBlock()->getParent();
-    
-    Builder->CreateCall(printf_function, {print_val});
+    // Create the string constant and get i8* pointer directly
+    llvm::Value *helloStr = Builder->CreateGlobalStringPtr("Hello World\n");
+
+    // Declare puts
+    llvm::Function *putsFunc = TheModule->getFunction("puts");
+    if (!putsFunc) {
+        llvm::FunctionType *putsType = llvm::FunctionType::get(llvm::Type::getInt32Ty(*TheContext), {llvm::Type::getInt16Ty(*TheContext)}, false);
+        putsFunc = llvm::Function::Create(putsType, llvm::Function::ExternalLinkage, "puts", &*TheModule);
+    }
+
+    // Call puts
+    Builder->CreateCall(putsFunc, {helloStr});
 }
 
 
 void codegen_stmts(list* lst)
 {
-    printf("codegen_stmts\n");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_stmts\n");
+    #endif
 
     if (lst == NULL) { return; }
 
@@ -437,7 +522,9 @@ void codegen_stmts(list* lst)
 
 void codegen_stmt(stmt_node* stmt)
 {
-    printf("codegen_stmt\n");
+    #ifdef DEBUG
+        fprintf(stdout, "codegen_stmt\n");
+    #endif
 
     if (stmt == NULL) { return; }
 
@@ -482,7 +569,9 @@ void codegen_stmt(stmt_node* stmt)
 
 void init_codegen(const std::string &moduleName)
 {
-    printf("init_codegen\n");
+    #ifdef DEBUG
+        fprintf(stdout, "init_codegen\n");
+    #endif
 
     TheContext = std::make_unique<LLVMContext>();
     TheModule = std::make_unique<Module>(moduleName, *TheContext);
@@ -492,7 +581,9 @@ void init_codegen(const std::string &moduleName)
 
 void llvm_optimizaitons(llvm::Function& MainFunc)
 {
-    printf("llvm_optimizations\n");
+    #ifdef DEBUG
+        fprintf(stdout, "llvm_optimizations\n");
+    #endif
 
     // LLVM supports per-function passes
 
@@ -551,15 +642,19 @@ void ast_to_ir(program *p, char* name)
     std::string exe_name;
     exe_name = name;
 
-    printf("ast_to_ir\n");
+    #ifdef DEBUG
+        fprintf(stdout, "ast_to_ir\n");
+    #endif
 
     init_codegen("Mage");
 
-    printf("init_codegen finished\n");
+    #ifdef DEBUG
+        fprintf(stdout, "init_codegen finished\n");
+    #endif
 
     // specify architecture to target
     // target triple: <arch><sub>-<vendor>-<sys>-<abi>
-    auto TargetTriple = sys::getDefaultTargetTriple();
+    std::string tripleStr = llvm::sys::getDefaultTargetTriple();
 
     InitializeAllTargetInfos();
     InitializeAllTargets();
@@ -569,7 +664,7 @@ void ast_to_ir(program *p, char* name)
 
 
     std::string Error;
-    auto Target = TargetRegistry::lookupTarget(TargetTriple, Error);
+    auto Target = TargetRegistry::lookupTarget(tripleStr, Error);
 
     // Print an error and exit if we couldn't find the requested target.
     // This generally occurs if we've forgotten to initialise the
@@ -582,6 +677,8 @@ void ast_to_ir(program *p, char* name)
 
     auto CPU = "generic";
     auto Features = "";
+
+    llvm::Triple TargetTriple(tripleStr);
 
     TargetOptions opt;
     auto TargetMachine = Target->createTargetMachine(TargetTriple, CPU, Features, opt, Reloc::PIC_);
@@ -611,16 +708,13 @@ void ast_to_ir(program *p, char* name)
 
     // Adding default return so block is valid
     Builder->CreateRet(ConstantInt::get(*TheContext, APInt(32, 0)));
-
-
-    printf("PRE-OPTIMIZATIONS: \n\n");
     TheModule->print(outs(), nullptr);
 
     // Run optimizations
     // llvm_optimizaitons(*MainFunc);
 
 
-    // printf("\n\nPOST OPTIMIZATIONS: \n\n");
+    // fprintf(stdout, "\n\nPOST OPTIMIZATIONS: \n\n");
     // TheModule->print(outs(), nullptr);
 
 
@@ -649,7 +743,6 @@ void ast_to_ir(program *p, char* name)
         legacy::PassManager pass;
         auto FileType = CodeGenFileType::ObjectFile;
 
-        fprintf(stdout, "1");
         if (TargetMachine->addPassesToEmitFile(pass, dest, nullptr, FileType)) 
         {
             fprintf(stderr, "TargetMachine can't emit a file of this type\n");

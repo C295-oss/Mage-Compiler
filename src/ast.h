@@ -41,7 +41,6 @@ type_node* NameTypeNode(void);
 
 char* TypeToString(type_node* type);
 
-// TODO: ADD MORE UNARY AND BINARY OPERATIONS
 
 typedef enum
 {

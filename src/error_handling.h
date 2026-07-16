@@ -19,6 +19,8 @@ typedef enum WARNING_TYPE
     CAPITALIZE_CONSTANT,
     CAPITALIZE_STATIC,
     SNAKE_CASE,
+    VAR_SHADOW,
+    SWITCH_FALL
 };
 
 typedef enum ERROR_TYPE
@@ -27,7 +29,9 @@ typedef enum ERROR_TYPE
     SYNTAX_ERROR,
     TYPE_ERROR,
     INVALID_OPERATION,
-
+    UNINIT_VAR,
+    MISSING_RETURN,
+    CONST_VIOLATION,
 };
 
 void warning(enum WARNING_TYPE warning_ty, int line, int col, stmt_node* code_snippet);

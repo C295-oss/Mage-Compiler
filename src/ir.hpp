@@ -29,7 +29,7 @@ static std::unique_ptr<llvm::Module> TheModule;
 
 // Keeps track of which values are defined in the current scope
 // and what their LLVM representation is (it's a symbol table).
-static std::map<std::string, llvm::Value *> NamedValues;
+static std::map<std::string, llvm::AllocaInst*> NamedValues;
 
 void llvm_optimizaitons();
 
